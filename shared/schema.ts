@@ -11,39 +11,43 @@ export const users = pgTable("users", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const cars = pgTable("cars", {
+export const items = pgTable("items", {
   id: serial("id").primaryKey(),
-  model: text("model").notNull(),
-  description: text("description").notNull(),
-  imageUrl: text("image_url").notNull(),
-  price: text("price").notNull(), // Starting price
-  isAuction: boolean("is_auction").default(true),
-  endTime: timestamp("end_time"),
+  userId: integer("user_id").notNull(),
+  itemType: text("item_type").notNull(), // "gift" or "username"
+  title: text("title").notNull(),
+  description: text("description"),
+  imageUrl: text("image_url"),
+  status: text("status").default("pending"), // pending, approved, active, ended
+  auctionLink: text("auction_link"),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const bids = pgTable("bids", {
   id: serial("id").primaryKey(),
-  carId: integer("car_id").notNull(), // References cars.id
-  userId: integer("user_id").notNull(), // References users.id
+  itemId: integer("item_id").notNull(),
+  userId: integer("user_id").notNull(),
   amount: integer("amount").notNull(),
+  currency: text("currency").default("USD"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const appointments = pgTable("appointments", {
+export const adminRequests = pgTable("admin_requests", {
   id: serial("id").primaryKey(),
-  userId: integer("user_id").notNull(), // References users.id
-  serviceType: text("service_type").notNull(),
-  date: timestamp("date").notNull(),
-  status: text("status").default("pending"),
+  requestType: text("request_type").notNull(), // "contact", "submit_item"
+  userId: integer("user_id").notNull(),
+  itemId: integer("item_id"),
+  message: text("message"),
+  status: text("status").default("pending"), // pending, approved, rejected
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const insertUserSchema = createInsertSchema(users).omit({ id: true, createdAt: true });
-export const insertCarSchema = createInsertSchema(cars).omit({ id: true });
+export const insertItemSchema = createInsertSchema(items).omit({ id: true, createdAt: true });
 export const insertBidSchema = createInsertSchema(bids).omit({ id: true, createdAt: true });
-export const insertAppointmentSchema = createInsertSchema(appointments).omit({ id: true });
+export const insertAdminRequestSchema = createInsertSchema(adminRequests).omit({ id: true, createdAt: true });
 
 export type User = typeof users.$inferSelect;
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type Car = typeof cars.$inferSelect;
+export type Item = typeof items.$inferSelect;
 export type Bid = typeof bids.$inferSelect;
-export type Appointment = typeof appointments.$inferSelect;
+export type AdminRequest = typeof adminRequests.$inferSelect;

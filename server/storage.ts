@@ -1,20 +1,30 @@
-import { users, cars, bids, appointments, type User, type InsertUser, type Car, type Bid, type Appointment, type InsertUser as CreateUserRequest, type InsertUser as UpdateUserRequest } from "@shared/schema";
+import { users, items, bids, adminRequests, type User, type Item, type Bid, type AdminRequest } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, gt } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
+  // Users
   getUser(id: number): Promise<User | undefined>;
   getUserByTelegramId(telegramId: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  createUser(user: any): Promise<User>;
   
-  getCars(): Promise<Car[]>;
-  getCar(id: number): Promise<Car | undefined>;
+  // Items
+  createItem(item: any): Promise<Item>;
+  getItem(id: number): Promise<Item | undefined>;
+  getItemsByUserId(userId: number): Promise<Item[]>;
+  getItemsByStatus(status: string): Promise<Item[]>;
+  updateItemStatus(id: number, status: string): Promise<Item>;
+  updateItemAuctionLink(id: number, link: string): Promise<Item>;
   
-  createBid(userId: number, carId: number, amount: number): Promise<Bid>;
-  getBidsForCar(carId: number): Promise<Bid[]>;
-  getHighestBid(carId: number): Promise<Bid | undefined>;
-
-  createAppointment(appointment: any): Promise<Appointment>;
+  // Bids
+  createBid(bid: any): Promise<Bid>;
+  getBidsForItem(itemId: number): Promise<Bid[]>;
+  getHighestBid(itemId: number): Promise<Bid | undefined>;
+  
+  // Admin Requests
+  createAdminRequest(request: any): Promise<AdminRequest>;
+  getPendingAdminRequests(): Promise<AdminRequest[]>;
+  updateAdminRequest(id: number, status: string): Promise<AdminRequest>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -28,41 +38,65 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async createUser(user: InsertUser): Promise<User> {
+  async createUser(user: any): Promise<User> {
     const [newUser] = await db.insert(users).values(user).returning();
     return newUser;
   }
 
-  async getCars(): Promise<Car[]> {
-    return await db.select().from(cars);
+  async createItem(item: any): Promise<Item> {
+    const [newItem] = await db.insert(items).values(item).returning();
+    return newItem;
   }
 
-  async getCar(id: number): Promise<Car | undefined> {
-    const [car] = await db.select().from(cars).where(eq(cars.id, id));
-    return car;
+  async getItem(id: number): Promise<Item | undefined> {
+    const [item] = await db.select().from(items).where(eq(items.id, id));
+    return item;
   }
 
-  async createBid(userId: number, carId: number, amount: number): Promise<Bid> {
-    const [bid] = await db.insert(bids).values({
-      userId,
-      carId,
-      amount,
-    }).returning();
+  async getItemsByUserId(userId: number): Promise<Item[]> {
+    return await db.select().from(items).where(eq(items.userId, userId));
+  }
+
+  async getItemsByStatus(status: string): Promise<Item[]> {
+    return await db.select().from(items).where(eq(items.status, status));
+  }
+
+  async updateItemStatus(id: number, status: string): Promise<Item> {
+    const [updated] = await db.update(items).set({ status }).where(eq(items.id, id)).returning();
+    return updated;
+  }
+
+  async updateItemAuctionLink(id: number, link: string): Promise<Item> {
+    const [updated] = await db.update(items).set({ auctionLink: link }).where(eq(items.id, id)).returning();
+    return updated;
+  }
+
+  async createBid(bid: any): Promise<Bid> {
+    const [newBid] = await db.insert(bids).values(bid).returning();
+    return newBid;
+  }
+
+  async getBidsForItem(itemId: number): Promise<Bid[]> {
+    return await db.select().from(bids).where(eq(bids.itemId, itemId)).orderBy(desc(bids.amount));
+  }
+
+  async getHighestBid(itemId: number): Promise<Bid | undefined> {
+    const [bid] = await db.select().from(bids).where(eq(bids.itemId, itemId)).orderBy(desc(bids.amount)).limit(1);
     return bid;
   }
 
-  async getBidsForCar(carId: number): Promise<Bid[]> {
-    return await db.select().from(bids).where(eq(bids.carId, carId)).orderBy(desc(bids.amount));
+  async createAdminRequest(request: any): Promise<AdminRequest> {
+    const [newRequest] = await db.insert(adminRequests).values(request).returning();
+    return newRequest;
   }
 
-  async getHighestBid(carId: number): Promise<Bid | undefined> {
-    const [bid] = await db.select().from(bids).where(eq(bids.carId, carId)).orderBy(desc(bids.amount)).limit(1);
-    return bid;
+  async getPendingAdminRequests(): Promise<AdminRequest[]> {
+    return await db.select().from(adminRequests).where(eq(adminRequests.status, "pending"));
   }
 
-  async createAppointment(appointment: any): Promise<Appointment> {
-    const [newAppointment] = await db.insert(appointments).values(appointment).returning();
-    return newAppointment;
+  async updateAdminRequest(id: number, status: string): Promise<AdminRequest> {
+    const [updated] = await db.update(adminRequests).set({ status }).where(eq(adminRequests.id, id)).returning();
+    return updated;
   }
 }
 
