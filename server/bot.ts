@@ -9,8 +9,13 @@ export function setupBot(token: string) {
 
   bot = new TelegramBot(token, { polling: true });
 
-  const ADMIN_ID = process.env.ADMIN_ID ? parseInt(process.env.ADMIN_ID) : 123456789;
+  // Get admin and channel from environment - support both numeric and username formats
+  const ADMIN_ID = process.env.ADMIN_ID || "171"; // Can be numeric or username
   const CHANNEL_ID = process.env.CHANNEL_ID || "@superr_almas";
+
+  console.log(`✅ X NT Auction Bot starting...`);
+  console.log(`📞 Admin: ${ADMIN_ID}`);
+  console.log(`📢 Channel: ${CHANNEL_ID}`);
 
   // Start Command
   bot.onText(/\/start/, async (msg) => {
@@ -28,6 +33,7 @@ export function setupBot(token: string) {
           firstName: firstName || null,
           lastName: msg.from?.last_name || null
         });
+        console.log(`[BOT] New user registered: ${username} (ID: ${telegramId})`);
       }
     }
 
@@ -43,10 +49,10 @@ export function setupBot(token: string) {
     };
 
     try {
-      await bot!.sendMessage(chatId, `Welcome to X NT Auction Bot!\n\nChoose an option:`, opts);
-      console.log(`[BOT] /start sent to ${chatId}`);
+      await bot!.sendMessage(chatId, `Welcome to X NT Auction Bot! 🏆\n\nChoose an option:`, opts);
+      console.log(`[✓] /start sent to chat ${chatId}`);
     } catch (error) {
-      console.error(`[ERROR] Failed to send /start message to ${chatId}:`, error);
+      console.error(`[✗] Failed to send /start to ${chatId}:`, error);
     }
   });
 
@@ -54,10 +60,10 @@ export function setupBot(token: string) {
   bot.onText(/📞 Contact Admin/, async (msg) => {
     const chatId = msg.chat.id;
     try {
-      await bot!.sendMessage(chatId, `📞 Admin Contact:\nhttps://t.me/M_A_171`);
-      console.log(`[BOT] Contact admin message sent to ${chatId}`);
+      await bot!.sendMessage(chatId, `📞 Contact Admin:\nhttps://t.me/M_A_171`);
+      console.log(`[✓] Contact admin message sent to ${chatId}`);
     } catch (error) {
-      console.error(`[ERROR] Failed to send contact admin message:`, error);
+      console.error(`[✗] Failed to send contact message:`, error);
     }
   });
 
@@ -66,9 +72,9 @@ export function setupBot(token: string) {
     const chatId = msg.chat.id;
     try {
       await bot!.sendMessage(chatId, `📢 Auction Channel:\nhttps://t.me/superr_almas`);
-      console.log(`[BOT] Channel message sent to ${chatId}`);
+      console.log(`[✓] Channel link sent to ${chatId}`);
     } catch (error) {
-      console.error(`[ERROR] Failed to send channel message:`, error);
+      console.error(`[✗] Failed to send channel link:`, error);
     }
   });
 
@@ -78,9 +84,9 @@ export function setupBot(token: string) {
     userStates.set(chatId, { step: 'gift_title', itemType: 'gift' });
     try {
       await bot!.sendMessage(chatId, '🎁 Please send the gift link/URL:');
-      console.log(`[BOT] Gift submission prompt sent to ${chatId}`);
+      console.log(`[✓] Gift submission prompt sent to ${chatId}`);
     } catch (error) {
-      console.error(`[ERROR] Failed to send gift prompt:`, error);
+      console.error(`[✗] Failed to send gift prompt:`, error);
     }
   });
 
@@ -90,9 +96,9 @@ export function setupBot(token: string) {
     userStates.set(chatId, { step: 'username_title', itemType: 'username' });
     try {
       await bot!.sendMessage(chatId, '👤 Please send the username link/URL:');
-      console.log(`[BOT] Username submission prompt sent to ${chatId}`);
+      console.log(`[✓] Username submission prompt sent to ${chatId}`);
     } catch (error) {
-      console.error(`[ERROR] Failed to send username prompt:`, error);
+      console.error(`[✗] Failed to send username prompt:`, error);
     }
   });
 
@@ -110,7 +116,6 @@ export function setupBot(token: string) {
       const user = await storage.getUserByTelegramId(telegramId);
       if (!user) {
         await bot!.sendMessage(chatId, "❌ Please use /start first");
-        console.log(`[ERROR] User not found for telegram ID: ${telegramId}`);
         return;
       }
 
@@ -125,7 +130,7 @@ export function setupBot(token: string) {
           status: 'pending'
         });
 
-        console.log(`[BOT] Created ${state.itemType} item ${item.id} for user ${user.id}`);
+        console.log(`[+] Created ${state.itemType} item #${item.id} from user @${user.username}`);
 
         // Create admin request
         await storage.createAdminRequest({
@@ -138,33 +143,37 @@ export function setupBot(token: string) {
         // 1. Send confirmation to user
         await bot!.sendMessage(
           chatId,
-          `✅ Your ${state.itemType} submission has been sent to the developers.\n\n⏳ Please wait for approval...`
+          `✅ Your ${state.itemType} has been sent to developers!\n\n⏳ Waiting for approval...`
         );
-        console.log(`[BOT] Confirmation sent to user ${user.id}`);
+        console.log(`[✓] Confirmation sent to user ${user.id}`);
 
-        // 2. Send to admin with buttons
-        const adminMsg = `🔔 NEW ${state.itemType.toUpperCase()} SUBMISSION\n\n📋 Link: ${msg.text}\n\n👤 From: @${user.username || 'User'}\n📦 Item ID: ${item.id}`;
+        // 2. Send to admin with approve/reject buttons
+        const adminMsg = `🔔 NEW ${state.itemType.toUpperCase()} SUBMISSION\n\n📋 Link/URL: ${msg.text}\n\n👤 From: @${user.username || 'User'}\n📦 Item ID: ${item.id}`;
         
-        await bot!.sendMessage(ADMIN_ID, adminMsg, {
-          reply_markup: {
-            inline_keyboard: [
-              [
-                { text: '✅ Approve', callback_data: `approve_${item.id}` },
-                { text: '❌ Reject', callback_data: `reject_${item.id}` }
+        try {
+          await bot!.sendMessage(ADMIN_ID, adminMsg, {
+            reply_markup: {
+              inline_keyboard: [
+                [
+                  { text: '✅ Approve', callback_data: `approve_${item.id}` },
+                  { text: '❌ Reject', callback_data: `reject_${item.id}` }
+                ]
               ]
-            ]
-          }
-        });
-        console.log(`[BOT] Admin notification sent for item ${item.id}`);
+            }
+          });
+          console.log(`[✓] Admin notification sent (Item #${item.id})`);
+        } catch (adminError) {
+          console.error(`[✗] Failed to send admin notification:`, adminError);
+        }
 
         userStates.delete(chatId);
       }
     } catch (error) {
-      console.error('[ERROR] Error handling message:', error);
+      console.error('[✗] Error handling message:', error);
       try {
-        await bot!.sendMessage(chatId, "❌ An error occurred. Please try again.");
+        await bot!.sendMessage(chatId, "❌ Error occurred. Please try again.");
       } catch (e) {
-        console.error('[ERROR] Failed to send error message:', e);
+        console.error('[✗] Failed to send error message:', e);
       }
     }
   });
@@ -175,7 +184,7 @@ export function setupBot(token: string) {
     const itemId = parseInt(itemIdStr);
 
     if (!itemId) {
-      await bot!.answerCallbackQuery(query.id, '❌ Invalid request!', true);
+      await bot!.answerCallbackQuery(query.id, '❌ Invalid', true);
       return;
     }
 
@@ -184,60 +193,67 @@ export function setupBot(token: string) {
       const user = item ? await storage.getUser(item.userId) : null;
 
       if (!item || !user) {
-        await bot!.answerCallbackQuery(query.id, '❌ Item not found!', true);
-        console.log(`[ERROR] Item ${itemId} not found`);
+        await bot!.answerCallbackQuery(query.id, '❌ Item not found', true);
         return;
       }
 
       if (action === 'approve') {
+        // Update status
         await storage.updateItemStatus(itemId, 'active');
 
         // Generate auction link
         const auctionLink = `https://t.me/superr_almas/${itemId}`;
         await storage.updateItemAuctionLink(itemId, auctionLink);
 
-        // 1. Notify item owner
-        await bot!.sendMessage(
-          parseInt(user.telegramId),
-          `✅ Your ${item.itemType} has been approved!\n\n🔨 Auction Link: ${auctionLink}`
-        );
-        console.log(`[BOT] Approval message sent to user ${user.id}`);
+        // 1. Send approval to item owner
+        try {
+          await bot!.sendMessage(
+            parseInt(user.telegramId),
+            `✅ Your ${item.itemType} has been APPROVED! 🎉\n\n🔨 Auction Link:\n${auctionLink}`
+          );
+          console.log(`[✓] Approval sent to user ${user.id}`);
+        } catch (userError) {
+          console.error(`[✗] Failed to send approval to user:`, userError);
+        }
 
-        // 2. Post to channel
-        const channelMsg = `🔨 NEW AUCTION!\n\n${item.title}\n\n💰 START BIDDING!\n\n⚠️ No chat allowed during auction.`;
-        
-        await bot!.sendMessage(CHANNEL_ID, channelMsg, {
-          reply_markup: {
-            inline_keyboard: [[{ text: '🎯 Place Bid', url: auctionLink }]]
-          }
-        });
-        console.log(`[BOT] Auction posted to channel for item ${item.id}`);
+        // 2. Post to auction channel
+        try {
+          const channelMsg = `🔨 NEW AUCTION! 🔨\n\n${item.title}\n\n💰 START BIDDING NOW!\n\n⚠️ NO CHAT ALLOWED`;
+          
+          await bot!.sendMessage(CHANNEL_ID, channelMsg, {
+            reply_markup: {
+              inline_keyboard: [[{ text: '🎯 PLACE BID', url: auctionLink }]]
+            }
+          });
+          console.log(`[✓] Auction posted to channel`);
+        } catch (channelError) {
+          console.error(`[✗] Failed to post to channel:`, channelError);
+        }
 
-        await bot!.answerCallbackQuery(query.id, '✅ Item approved!');
+        await bot!.answerCallbackQuery(query.id, '✅ Approved!');
       } else if (action === 'reject') {
+        // Update status
         await storage.updateItemStatus(itemId, 'rejected');
         
-        // Notify item owner of rejection
-        await bot!.sendMessage(
-          parseInt(user.telegramId),
-          `❌ Your ${item.itemType} submission was rejected.\n\n📞 Contact admin: https://t.me/M_A_171`
-        );
-        console.log(`[BOT] Rejection message sent to user ${user.id}`);
+        // Send rejection to owner
+        try {
+          await bot!.sendMessage(
+            parseInt(user.telegramId),
+            `❌ Your ${item.itemType} was REJECTED\n\n📞 Contact Admin:\nhttps://t.me/M_A_171`
+          );
+          console.log(`[✓] Rejection sent to user ${user.id}`);
+        } catch (userError) {
+          console.error(`[✗] Failed to send rejection:`, userError);
+        }
 
-        await bot!.answerCallbackQuery(query.id, '❌ Item rejected!');
+        await bot!.answerCallbackQuery(query.id, '❌ Rejected');
       }
     } catch (error) {
-      console.error('[ERROR] Error handling callback:', error);
-      try {
-        await bot!.answerCallbackQuery(query.id, '❌ Error processing!', true);
-      } catch (e) {
-        console.error('[ERROR] Failed to send callback response:', e);
-      }
+      console.error('[✗] Callback error:', error);
+      await bot!.answerCallbackQuery(query.id, '❌ Error', true);
     }
   });
 
-  console.log('✅ X NT Auction Bot is running!');
-  console.log(`Admin ID: ${ADMIN_ID}`);
-  console.log(`Channel: ${CHANNEL_ID}`);
+  console.log('✅ Bot ready!');
   return bot;
 }
