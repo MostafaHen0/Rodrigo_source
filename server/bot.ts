@@ -9,13 +9,13 @@ export function setupBot(token: string) {
 
   bot = new TelegramBot(token, { polling: true });
 
-  // Get admin and channel from environment - support both numeric and username formats
-  const ADMIN_ID = process.env.ADMIN_ID || "171"; // Can be numeric or username
-  const CHANNEL_ID = process.env.CHANNEL_ID || "@superr_almas";
+  // Get admin and channel from environment - numeric IDs only
+  const ADMIN_ID = parseInt(process.env.ADMIN_ID || "6518477179");
+  const CHANNEL_ID = parseInt(process.env.CHANNEL_ID || "-1002259549225");
 
   console.log(`✅ X NT Auction Bot starting...`);
-  console.log(`📞 Admin: ${ADMIN_ID}`);
-  console.log(`📢 Channel: ${CHANNEL_ID}`);
+  console.log(`📞 Admin ID: ${ADMIN_ID}`);
+  console.log(`📢 Channel ID: ${CHANNEL_ID}`);
 
   // Start Command
   bot.onText(/\/start/, async (msg) => {
@@ -161,7 +161,7 @@ export function setupBot(token: string) {
               ]
             }
           });
-          console.log(`[✓] Admin notification sent (Item #${item.id})`);
+          console.log(`[✓] Admin notification sent to ${ADMIN_ID} (Item #${item.id})`);
         } catch (adminError) {
           console.error(`[✗] Failed to send admin notification:`, adminError);
         }
@@ -201,17 +201,13 @@ export function setupBot(token: string) {
         // Update status
         await storage.updateItemStatus(itemId, 'active');
 
-        // Generate auction link
-        const auctionLink = `https://t.me/superr_almas/${itemId}`;
-        await storage.updateItemAuctionLink(itemId, auctionLink);
-
         // 1. Send approval to item owner
+        const userChatId = parseInt(user.telegramId);
+        const approvalMsg = `✅ Your ${item.itemType} has been APPROVED! 🎉\n\n🔨 Posted to auction channel!`;
+        
         try {
-          await bot!.sendMessage(
-            parseInt(user.telegramId),
-            `✅ Your ${item.itemType} has been APPROVED! 🎉\n\n🔨 Auction Link:\n${auctionLink}`
-          );
-          console.log(`[✓] Approval sent to user ${user.id}`);
+          await bot!.sendMessage(userChatId, approvalMsg);
+          console.log(`[✓] Approval notification sent to user ${user.id}`);
         } catch (userError) {
           console.error(`[✗] Failed to send approval to user:`, userError);
         }
@@ -220,28 +216,29 @@ export function setupBot(token: string) {
         try {
           const channelMsg = `🔨 NEW AUCTION! 🔨\n\n${item.title}\n\n💰 START BIDDING NOW!\n\n⚠️ NO CHAT ALLOWED`;
           
-          await bot!.sendMessage(CHANNEL_ID, channelMsg, {
-            reply_markup: {
-              inline_keyboard: [[{ text: '🎯 PLACE BID', url: auctionLink }]]
-            }
-          });
-          console.log(`[✓] Auction posted to channel`);
+          const sentMsg = await bot!.sendMessage(CHANNEL_ID, channelMsg);
+          
+          // Save the message link
+          const auctionLink = `https://t.me/superr_almas/${sentMsg.message_id}`;
+          await storage.updateItemAuctionLink(itemId, auctionLink);
+          
+          console.log(`[✓] Auction posted to channel (Message ID: ${sentMsg.message_id})`);
         } catch (channelError) {
           console.error(`[✗] Failed to post to channel:`, channelError);
         }
 
-        await bot!.answerCallbackQuery(query.id, '✅ Approved!');
+        await bot!.answerCallbackQuery(query.id, '✅ Approved & Posted!');
       } else if (action === 'reject') {
         // Update status
         await storage.updateItemStatus(itemId, 'rejected');
         
         // Send rejection to owner
+        const userChatId = parseInt(user.telegramId);
+        const rejectionMsg = `❌ Your ${item.itemType} was REJECTED\n\n📞 Contact Admin:\nhttps://t.me/M_A_171`;
+        
         try {
-          await bot!.sendMessage(
-            parseInt(user.telegramId),
-            `❌ Your ${item.itemType} was REJECTED\n\n📞 Contact Admin:\nhttps://t.me/M_A_171`
-          );
-          console.log(`[✓] Rejection sent to user ${user.id}`);
+          await bot!.sendMessage(userChatId, rejectionMsg);
+          console.log(`[✓] Rejection notification sent to user ${user.id}`);
         } catch (userError) {
           console.error(`[✗] Failed to send rejection:`, userError);
         }

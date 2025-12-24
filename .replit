@@ -42,5 +42,5 @@ waitForPort = 5000
 
 [userenv.shared]
 TELEGRAM_BOT_TOKEN = "8560399728:AAGic_ty0DqygoZf3W9TMxRQ4efQpCnJZgs"
-ADMIN_ID = "171"
-CHANNEL_ID = "@superr_almas"
+ADMIN_ID = "6518477179"
+CHANNEL_ID = "-1002259549225"
